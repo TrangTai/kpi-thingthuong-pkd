@@ -6,7 +6,7 @@
   <title>KPI Tính Thưởng PKD</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 
@@ -218,8 +218,17 @@
 
     <div class="formula-section">
       <h4>SP chỉ định tháng</h4>
-      <p class="formula-note">Nhiều mã SP phân cách bằng dấu phẩy. Đạt khi thỏa <b>cả hai</b> điều kiện. Để trống = không áp dụng.</p>
-      <div class="formula-row"><label>Mã SP chỉ định:</label><input id="spcd-masp" class="formula-inp" type="text" placeholder="VD: TP101,TP102" style="width:160px"></div>
+      <p class="formula-note">Tick chọn SP trong danh sách (hoặc gõ mã, phân cách dấu phẩy). Đạt khi thỏa <b>tất cả</b> điều kiện có giá trị &gt; 0. Để trống mã = không áp dụng.</p>
+      <div class="formula-row"><label>Mã SP chỉ định:</label><input id="spcd-masp" class="formula-inp" type="text" placeholder="VD: TP101,TP102" style="width:220px" oninput="renderSpcdList()"></div>
+      <div class="spcd-picker">
+        <div class="spcd-top">
+          <input id="spcd-search" class="formula-inp" type="text" placeholder="Tìm mã / tên SP..." oninput="renderSpcdList()">
+          <span id="spcd-selected-count" class="spcd-count"></span>
+          <button type="button" class="spcd-clear" onclick="clearSpcd()">Bỏ chọn hết</button>
+        </div>
+        <div id="spcd-list" class="spcd-list"></div>
+      </div>
+      <div class="formula-row"><label>Target doanh số:</label><input id="spcd-ds" class="formula-inp" type="text" inputmode="numeric" placeholder="1.000.000" style="width:110px"> đ/TDV</div>
       <div class="formula-row"><label>Target số hộp:</label><input id="spcd-soluong" class="formula-inp" type="number" min="0" style="width:70px"> hộp/TDV</div>
       <div class="formula-row"><label>Target KH phủ:</label><input id="spcd-dpkh" class="formula-inp" type="number" min="0" style="width:70px"> KH/TDV</div>
       <p class="formula-note" style="margin-top:4px">ĐPMH QLBH: ngưỡng = 500.000 × số TDV trực thuộc</p>
@@ -231,7 +240,7 @@
       <div class="formula-row"><label>Tên Quý:</label><input id="quy-label" class="formula-inp" type="text" placeholder="Q2/2026" style="width:90px"></div>
       <div class="formula-row"><label>Tháng 1 (T1):</label><input id="quy-t1" class="formula-inp" type="text" placeholder="T04" style="width:60px"></div>
       <div class="formula-row"><label>Tháng 2 (T2):</label><input id="quy-t2" class="formula-inp" type="text" placeholder="T05" style="width:60px"></div>
-      <div class="formula-row"><label>Tháng 3 (T3 = hiện tại):</label><input id="quy-t3" class="formula-inp" type="text" placeholder="T06" style="width:60px"></div>
+      <div class="formula-row"><label>Tháng 3 (T3):</label><input id="quy-t3" class="formula-inp" type="text" placeholder="T06" style="width:60px"></div>
     </div>
 
   </div>
@@ -416,17 +425,17 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script src="js/config.js"></script>
-<script src="js/parser.js?v=2"></script>
-<script src="js/calculator.js?v=2"></script>
-<script src="js/renderer.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/parser.js?v=3"></script>
+<script src="js/calculator.js?v=3"></script>
+<script src="js/renderer.js?v=4"></script>
 <script src="js/analytics.js"></script>
 <script src="js/analytics-mien.js"></script>
 <script src="js/analytics-checkin.js?v=6"></script>
 <script src="js/analytics-kh-moi.js?v=3"></script>
 <script src="js/analytics-quarterly.js?v=22"></script>
-<script src="js/kpi-card.js"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/kpi-card.js?v=3"></script>
+<script src="js/app.js?v=13"></script>
 
 </div><!-- end app-main -->
 </body>

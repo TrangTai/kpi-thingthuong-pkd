@@ -400,23 +400,57 @@ function enrichOrders(orders, companyKhMap) {
   return orders;
 }
 
-// ── Đọc file Quý (T1/T2 Target + Thực, T3 = tháng hiện tại) ──
+// ── Đọc file Quý ──
+// Cột đọc theo tiêu đề: "T10 Target", "T10 Thực (DS T+CT)", ... (đủ 3 tháng hoặc ít hơn).
+// Cột tháng nào có ít nhất 1 ô có số → tháng đó cố định theo file (ô trống = 0).
+// Cột để trống hoàn toàn → không lấy, tháng hiện tại sẽ lấy theo báo cáo đang import.
+// Kết quả: { maTDV: { m: { 10: { t: target, h: thực }, ... } } }
 async function parseQuyData(file) {
   const buf = await readFileAsArrayBuffer(file);
   const wb  = XLSX.read(buf, { type: 'array' });
   const ws  = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+  if (!rows.length) return {};
+
+  const qc  = CONFIG.QUY_CONFIG;
+  const qm  = [qc.thang1, qc.thang2, qc.thang3].map(quyMonthNum);
+  const hdr = rows[0].map(h => String(h || '').trim());
+  const legacy = { 2: [qm[0], 't'], 3: [qm[1], 't'], 4: [qm[0], 'h'], 5: [qm[1], 'h'] };
+  const num = v => {
+    if (v === '' || v === null || v === undefined) return null;
+    if (typeof v === 'number') return v;
+    const s = String(v).replace(/[^\d\-]/g, '');
+    return s ? parseFloat(s) : null;
+  };
+
+  // Xác định tháng + loại (Target/Thực) của từng cột
+  const cols = [];
+  hdr.forEach((h, i) => {
+    if (i < 2 || !h) return;
+    const mt = h.match(/T\s*(\d{1,2})\b/i);
+    let month, kind;
+    if (mt) {
+      month = parseInt(mt[1], 10);
+      kind  = /target|k[eế]\s*ho[aạ]ch/i.test(h) ? 't' : 'h';
+    } else if (legacy[i]) {
+      [month, kind] = legacy[i];
+    } else return;
+    // Chỉ nhận cột có ít nhất 1 ô có số
+    const hasData = rows.slice(1).some(r => String(r[0] || '').trim() && num(r[i]) !== null);
+    if (hasData) cols.push({ i, month, kind });
+  });
+
   const map = {};
-  for (let i = 1; i < rows.length; i++) {
-    const row = rows[i];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
     const maTDV = String(row[0] || '').trim();
     if (!maTDV) continue;
-    map[maTDV] = {
-      t1Target: parseFloat(row[2]) || 0,
-      t2Target: parseFloat(row[3]) || 0,
-      t1Thuc:   parseFloat(row[4]) || 0,
-      t2Thuc:   parseFloat(row[5]) || 0,
-    };
+    const m = {};
+    for (const c of cols) {
+      if (!m[c.month]) m[c.month] = {};
+      m[c.month][c.kind] = num(row[c.i]) || 0;
+    }
+    map[maTDV] = { m };
   }
   return map;
 }

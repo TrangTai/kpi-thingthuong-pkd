@@ -96,19 +96,52 @@ const CONFIG = {
     maSP: '',
     soLuongTarget: 0,
     dpkhSpCdTarget: 0,
+    dsTarget: 0,        // doanh số tối thiểu (đ) / NVBH
   },
 
   // ----------------------------------------------------------
   // Cấu hình Quý (thay đổi mỗi quý)
   // ----------------------------------------------------------
   QUY_CONFIG: {
-    quyLabel: 'Q3/2026',
-    thang1: 'T07',
-    thang2: 'T08',
-    thang3: 'T09',
+    quyLabel: 'Q4/2026',
+    thang1: 'T10',
+    thang2: 'T11',
+    thang3: 'T12',
   },
 
 };
+
+// ── Số liệu Quý theo từng tháng ──────────────────────────────
+// Quy tắc: tháng nào file Quý ĐÃ có số liệu → lấy cố định từ file;
+// tháng chưa có số liệu mà là tháng hiện tại → lấy từ báo cáo đang import;
+// còn lại (tháng tương lai) → 0.
+function quyMonthNum(t) { return parseInt(String(t || '').replace(/\D/g, ''), 10) || 0; }
+
+function quyLabelFromMonths(qc) {
+  const m = quyMonthNum(qc.thang1);
+  if (!m) return qc.quyLabel;
+  const year = (String(qc.quyLabel || '').match(/(\d{4})/) || [])[1] || new Date().getFullYear();
+  return `Q${Math.ceil(m / 3)}/${year}`;
+}
+
+// pos: 0/1/2 = tháng 1/2/3 của quý · kind: 't' = Target, 'h' = Thực (DS T+CT)
+function quyCell(quyMap, r, pos, kind) {
+  const qc   = CONFIG.QUY_CONFIG;
+  const mm   = quyMonthNum([qc.thang1, qc.thang2, qc.thang3][pos]);
+  const curM = new Date().getMonth() + 1;
+  const d    = quyMap && quyMap[r.maTDV];
+  if (d && d.m && d.m[mm] && d.m[mm][kind] != null) return d.m[mm][kind];
+  // Dữ liệu cũ (lưu trước khi có d.m): t1/t2 theo vị trí cột
+  if (d && !d.m && pos < 2 && mm < curM) {
+    if (pos === 0) return (kind === 't' ? d.t1Target : d.t1Thuc) || 0;
+    return (kind === 't' ? d.t2Target : d.t2Thuc) || 0;
+  }
+  if (mm === curM) return kind === 't' ? r.dsTongTarget : r.dsTongCT;
+  return 0;
+}
+function quyTotal(quyMap, r, kind) {
+  return quyCell(quyMap, r, 0, kind) + quyCell(quyMap, r, 1, kind) + quyCell(quyMap, r, 2, kind);
+}
 
 // Hàm VLOOKUP xấp xỉ (approximate match, sorted ascending)
 // Trả về hệ số của hàng cao nhất mà minPct/minDS <= giá trị tra cứu
@@ -128,3 +161,16 @@ function getHshtTDV(tyLe)      { return vlookupApprox(tyLe, CONFIG.HSHT_TDV,    
 function getHshtQLBH(tyLe)     { return vlookupApprox(tyLe, CONFIG.HSHT_QLBH,         'minPct', 'hs'); }
 function getHsAnhHuongN1(pct)  { return vlookupApprox(pct,  CONFIG.HS_ANH_HUONG_N1,   'minPct', 'hs'); }
 function getHsKhCongTy(ds)     { return vlookupApprox(ds,   CONFIG.HS_KH_CONG_TY,     'minDS',  'hs'); }
+
+// ── SP chỉ định: tiện ích ─────────────────────────────────────
+function spcdCodes() {
+  return (CONFIG.SP_CHI_DINH.maSP || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+function spcdCount() { return spcdCodes().length; }
+function spcdCondText() {
+  const c = CONFIG.SP_CHI_DINH, p = [];
+  if (c.soLuongTarget  > 0) p.push(`≥${c.soLuongTarget} hộp`);
+  if (c.dsTarget       > 0) p.push(`DS ≥${Number(c.dsTarget).toLocaleString('vi-VN')}đ`);
+  if (c.dpkhSpCdTarget > 0) p.push(`≥${c.dpkhSpCdTarget} KH`);
+  return `${spcdCount()} SP · ` + (p.join(' · ') || 'chưa đặt điều kiện');
+}

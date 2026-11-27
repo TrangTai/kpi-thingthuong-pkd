@@ -860,11 +860,11 @@ function downloadQuyTemplate() {
   const wb = XLSX.utils.book_new();
   const hdrs = [
     'Mã TDV', 'Tên TDV',
-    qc.thang1 + ' Target', qc.thang2 + ' Target',
-    qc.thang1 + ' Thực (DS T+CT)', qc.thang2 + ' Thực (DS T+CT)',
+    qc.thang1 + ' Target', qc.thang2 + ' Target', qc.thang3 + ' Target',
+    qc.thang1 + ' Thực (DS T+CT)', qc.thang2 + ' Thực (DS T+CT)', qc.thang3 + ' Thực (DS T+CT)',
   ];
   const ws = XLSX.utils.aoa_to_sheet([hdrs]);
-  ws['!cols'] = [10, 22, 16, 16, 22, 22].map(w => ({ wch: w }));
+  ws['!cols'] = [10, 22, 16, 16, 16, 22, 22, 22].map(w => ({ wch: w }));
   ws['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft' };
   XLSX.utils.book_append_sheet(wb, ws, 'Quý');
   XLSX.writeFile(wb, `MAU_QUY_${qc.quyLabel.replace('/', '_')}.xlsx`);
@@ -1168,6 +1168,9 @@ function initFormulaPanel() {
   if (spSL) spSL.value = CONFIG.SP_CHI_DINH.soLuongTarget || 0;
   const spDPKH = document.getElementById('spcd-dpkh');
   if (spDPKH) spDPKH.value = CONFIG.SP_CHI_DINH.dpkhSpCdTarget || 0;
+  const spDS = document.getElementById('spcd-ds');
+  if (spDS) spDS.value = (CONFIG.SP_CHI_DINH.dsTarget || 0).toLocaleString('vi-VN');
+  renderSpcdList();
 
   // Cấu hình Quý
   const quyLabelEl = document.getElementById('quy-label');
@@ -1178,6 +1181,51 @@ function initFormulaPanel() {
   if (quyT2El) quyT2El.value = CONFIG.QUY_CONFIG.thang2 || '';
   const quyT3El = document.getElementById('quy-t3');
   if (quyT3El) quyT3El.value = CONFIG.QUY_CONFIG.thang3 || '';
+}
+
+// ─── SP chỉ định: danh sách chọn SP ─────────────────────────
+// Nguồn: SP có trong ĐƠN HÀNG / ĐH lộn đã import + mã trong Bảng giá
+function getSpCatalog() {
+  const cat = {};
+  const add = (ma, ten) => { ma = String(ma || '').trim(); if (ma && !cat[ma]) cat[ma] = String(ten || '').trim(); };
+  for (const o of (staticData.donHangOrders || [])) add(o.maSP, o.tenSP);
+  for (const o of (staticData.dhLonOrders   || [])) add(o.maSP, o.tenSP);
+  for (const ma of Object.keys(staticData.bangGiaMap || {})) add(ma, '');
+  return cat;
+}
+function _spcdInputCodes() {
+  const el = document.getElementById('spcd-masp');
+  return (el ? el.value : '').split(',').map(s => s.trim()).filter(Boolean);
+}
+function renderSpcdList() {
+  const box = document.getElementById('spcd-list');
+  if (!box) return;
+  const sel  = _spcdInputCodes();
+  const selSet = new Set(sel);
+  const cat  = getSpCatalog();
+  sel.forEach(m => { if (!(m in cat)) cat[m] = ''; });
+  const q = (document.getElementById('spcd-search')?.value || '').trim().toLowerCase();
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const items = Object.keys(cat)
+    .filter(m => !q || m.toLowerCase().includes(q) || cat[m].toLowerCase().includes(q))
+    .sort((a, b) => (selSet.has(b) - selSet.has(a)) || a.localeCompare(b));
+  box.innerHTML = items.length
+    ? items.map(m => `<label class="spcd-item${selSet.has(m) ? ' on' : ''}"><input type="checkbox" value="${esc(m)}"${selSet.has(m) ? ' checked' : ''} onchange="toggleSpcd(this)"> <b>${esc(m)}</b> <span>${esc(cat[m])}</span></label>`).join('')
+    : '<div class="spcd-empty">Chưa có danh sách SP — import ĐƠN HÀNG hoặc Bảng giá trước, hoặc gõ mã vào ô trên.</div>';
+  const cnt = document.getElementById('spcd-selected-count');
+  if (cnt) cnt.textContent = `Đã chọn ${sel.length} SP`;
+}
+function toggleSpcd(cb) {
+  const el = document.getElementById('spcd-masp');
+  let codes = _spcdInputCodes().filter(m => m !== cb.value);
+  if (cb.checked) codes.push(cb.value);
+  el.value = codes.join(', ');
+  renderSpcdList();
+}
+function clearSpcd() {
+  const el = document.getElementById('spcd-masp');
+  if (el) el.value = '';
+  renderSpcdList();
 }
 
 function applyFormulaConfig() {
@@ -1214,6 +1262,8 @@ function applyFormulaConfig() {
   if (spSL) CONFIG.SP_CHI_DINH.soLuongTarget = parseInt(spSL.value) || 0;
   const spDPKH = document.getElementById('spcd-dpkh');
   if (spDPKH) CONFIG.SP_CHI_DINH.dpkhSpCdTarget = parseInt(spDPKH.value) || 0;
+  const spDS = document.getElementById('spcd-ds');
+  if (spDS) CONFIG.SP_CHI_DINH.dsTarget = parseFloat(String(spDS.value).replace(/[^\d]/g, '')) || 0;
 
   // Cấu hình Quý
   const quyLabelEl = document.getElementById('quy-label');
@@ -1231,7 +1281,7 @@ function applyFormulaConfig() {
       DS_N2_RATIO:  CONFIG.DS_N2_RATIO,
       DS_N3_RATIO:  CONFIG.DS_N3_RATIO,
       MIN_DS_PHU:   CONFIG.MIN_DS_PHU,
-      SP_CHI_DINH:  { maSP: CONFIG.SP_CHI_DINH.maSP, soLuongTarget: CONFIG.SP_CHI_DINH.soLuongTarget, dpkhSpCdTarget: CONFIG.SP_CHI_DINH.dpkhSpCdTarget },
+      SP_CHI_DINH:  { maSP: CONFIG.SP_CHI_DINH.maSP, soLuongTarget: CONFIG.SP_CHI_DINH.soLuongTarget, dpkhSpCdTarget: CONFIG.SP_CHI_DINH.dpkhSpCdTarget, dsTarget: CONFIG.SP_CHI_DINH.dsTarget },
       QUY_CONFIG:   CONFIG.QUY_CONFIG,
     }));
   } catch(e) {}
@@ -1275,12 +1325,16 @@ function loadConfigFromStorage() {
       if (s.SP_CHI_DINH.maSP            !== undefined) CONFIG.SP_CHI_DINH.maSP            = s.SP_CHI_DINH.maSP;
       if (s.SP_CHI_DINH.soLuongTarget   !== undefined) CONFIG.SP_CHI_DINH.soLuongTarget   = s.SP_CHI_DINH.soLuongTarget;
       if (s.SP_CHI_DINH.dpkhSpCdTarget  !== undefined) CONFIG.SP_CHI_DINH.dpkhSpCdTarget  = s.SP_CHI_DINH.dpkhSpCdTarget;
+    if (s.SP_CHI_DINH.dsTarget        !== undefined) CONFIG.SP_CHI_DINH.dsTarget        = s.SP_CHI_DINH.dsTarget;
+      if (s.SP_CHI_DINH.dsTarget        !== undefined) CONFIG.SP_CHI_DINH.dsTarget        = s.SP_CHI_DINH.dsTarget;
     }
     if (s.QUY_CONFIG) {
       if (s.QUY_CONFIG.quyLabel !== undefined) CONFIG.QUY_CONFIG.quyLabel = s.QUY_CONFIG.quyLabel;
       if (s.QUY_CONFIG.thang1  !== undefined) CONFIG.QUY_CONFIG.thang1   = s.QUY_CONFIG.thang1;
       if (s.QUY_CONFIG.thang2  !== undefined) CONFIG.QUY_CONFIG.thang2   = s.QUY_CONFIG.thang2;
       if (s.QUY_CONFIG.thang3  !== undefined) CONFIG.QUY_CONFIG.thang3   = s.QUY_CONFIG.thang3;
+      // Tên quý luôn khớp tháng (vd T10–T12 → Q4), tránh lưu nhầm "Q3" với tháng Q4
+      CONFIG.QUY_CONFIG.quyLabel = quyLabelFromMonths(CONFIG.QUY_CONFIG);
     }
   } catch(e) {}
 }
@@ -1338,7 +1392,7 @@ async function onSaveToCloud() {
     await fbSaveConfig({
       PTML_WEIGHTS: CONFIG.PTML_WEIGHTS, DS_N2_RATIO: CONFIG.DS_N2_RATIO,
       DS_N3_RATIO:  CONFIG.DS_N3_RATIO,  MIN_DS_PHU:  CONFIG.MIN_DS_PHU,
-      SP_CHI_DINH:  { maSP: CONFIG.SP_CHI_DINH.maSP, soLuongTarget: CONFIG.SP_CHI_DINH.soLuongTarget, dpkhSpCdTarget: CONFIG.SP_CHI_DINH.dpkhSpCdTarget },
+      SP_CHI_DINH:  { maSP: CONFIG.SP_CHI_DINH.maSP, soLuongTarget: CONFIG.SP_CHI_DINH.soLuongTarget, dpkhSpCdTarget: CONFIG.SP_CHI_DINH.dpkhSpCdTarget, dsTarget: CONFIG.SP_CHI_DINH.dsTarget },
       QUY_CONFIG:   CONFIG.QUY_CONFIG,
     });
     btn.textContent = '☁ Đã lưu!';
@@ -1380,6 +1434,7 @@ function applyConfigFromFirestore(cfg) {
     if (cfg.SP_CHI_DINH.maSP            !== undefined) CONFIG.SP_CHI_DINH.maSP            = cfg.SP_CHI_DINH.maSP;
     if (cfg.SP_CHI_DINH.soLuongTarget   !== undefined) CONFIG.SP_CHI_DINH.soLuongTarget   = cfg.SP_CHI_DINH.soLuongTarget;
     if (cfg.SP_CHI_DINH.dpkhSpCdTarget  !== undefined) CONFIG.SP_CHI_DINH.dpkhSpCdTarget  = cfg.SP_CHI_DINH.dpkhSpCdTarget;
+    if (cfg.SP_CHI_DINH.dsTarget        !== undefined) CONFIG.SP_CHI_DINH.dsTarget        = cfg.SP_CHI_DINH.dsTarget;
   }
   if (cfg.QUY_CONFIG) {
     if (cfg.QUY_CONFIG.quyLabel !== undefined) CONFIG.QUY_CONFIG.quyLabel = cfg.QUY_CONFIG.quyLabel;

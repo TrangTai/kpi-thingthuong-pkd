@@ -110,6 +110,7 @@ function calculateKPI(allOrders, targets) {
     // ─── SP chỉ định ─────────────────────────────────────────
     let soLuongSpCd = 0;
     let dpkhSpCd = 0;
+    let dsSpCd = 0;
     const cdMaSPStr = (CONFIG.SP_CHI_DINH.maSP || '').trim();
     const cdMaSPSet = cdMaSPStr
       ? new Set(cdMaSPStr.split(',').map(s => s.trim()).filter(Boolean))
@@ -119,13 +120,14 @@ function calculateKPI(allOrders, targets) {
       for (const o of allOrders) {
         if (cdMaSPSet.has(o.maSP) && belongsTo(o)) {
           soLuongSpCd += (o.soLuong || 0);
+          dsSpCd      += (o.doanhSo || 0);
           khSet.add(o.maKH);
         }
       }
       dpkhSpCd = khSet.size;
     }
     const datSpCd = cdMaSPSet && cdMaSPSet.size > 0
-      ? (soLuongSpCd >= CONFIG.SP_CHI_DINH.soLuongTarget && dpkhSpCd >= CONFIG.SP_CHI_DINH.dpkhSpCdTarget)
+      ? (soLuongSpCd >= (CONFIG.SP_CHI_DINH.soLuongTarget || 0) && dpkhSpCd >= (CONFIG.SP_CHI_DINH.dpkhSpCdTarget || 0) && dsSpCd >= (CONFIG.SP_CHI_DINH.dsTarget || 0))
       : null;
 
     // ─── Bước 5: Tỷ lệ hoàn thành ───────────────────────────
@@ -174,7 +176,7 @@ function calculateKPI(allOrders, targets) {
       dsDay15, tyLeDay15,
       tyLeN2, tyLeN3, tyleTong, tyleTongCT, tyleDPKH, tyleDPMH,
       ptml, pctDatN2, hsAnhHuongN1, hsht, hsKhCT,
-      soLuongSpCd, dpkhSpCd, datSpCd,
+      soLuongSpCd, dpkhSpCd, dsSpCd, datSpCd,
       isQLBH, numSubs, qlbhCode,
     });
   }

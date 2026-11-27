@@ -52,33 +52,14 @@ function renderTable(results, quyMap) {
   if (!_allResults.length) return '<p style="color:#888;padding:20px">Không có dữ liệu.</p>';
 
   const cdMaSPStr = (CONFIG.SP_CHI_DINH.maSP || '').trim();
-  const cdLabel = cdMaSPStr
-    ? `SP CĐ: ${cdMaSPStr} (≥${CONFIG.SP_CHI_DINH.soLuongTarget} hộp · ≥${CONFIG.SP_CHI_DINH.dpkhSpCdTarget} KH)`
-    : 'SP chỉ định';
+  const cdLabel = cdMaSPStr ? `SP CĐ (${spcdCondText()})` : 'SP chỉ định';
 
   const qc  = CONFIG.QUY_CONFIG;
-  const _qd = r => (quyMap && quyMap[r.maTDV]) || { t1Target:0, t2Target:0, t1Thuc:0, t2Thuc:0 };
-  const _qt = r => { const d=_qd(r); return d.t1Target + d.t2Target + r.dsTongTarget; };
-  const _qh = r => { const d=_qd(r); return d.t1Thuc   + d.t2Thuc   + r.dsTongCT;     };
-
-  // Detect vị trí tháng hiện tại trong quý (0=thang1, 1=thang2, 2=thang3)
-  // Để data tháng hiện tại hiển thị đúng cột (T07→cột 1, T08→cột 2, T09→cột 3)
-  const _mnm  = t => parseInt((t||'').replace(/\D/g,'')) || 0;
-  const _curM = new Date().getMonth() + 1;
-  const _cp   = Math.max(0, [qc.thang1, qc.thang2, qc.thang3].findIndex(t => _mnm(t) === _curM));
-  // per-cột Target/Hoàn thành: pos=0→T07, pos=1→T08, pos=2→T09
-  const _colT = (pos, r) => {
-    if (pos === _cp) return r.dsTongTarget;          // tháng hiện tại
-    if (pos >  _cp) return 0;                        // tháng tương lai
-    const d = _qd(r);
-    return pos === 0 ? d.t1Target : d.t2Target;      // tháng đã qua (từ quyMap)
-  };
-  const _colH = (pos, r) => {
-    if (pos === _cp) return r.dsTongCT;
-    if (pos >  _cp) return 0;
-    const d = _qd(r);
-    return pos === 0 ? d.t1Thuc : d.t2Thuc;
-  };
+  // Tháng có số trong file Quý → cố định theo file; tháng hiện tại chưa có → lấy báo cáo đang import
+  const _qt   = r => quyTotal(quyMap, r, 't');
+  const _qh   = r => quyTotal(quyMap, r, 'h');
+  const _colT = (pos, r) => quyCell(quyMap, r, pos, 't');
+  const _colH = (pos, r) => quyCell(quyMap, r, pos, 'h');
 
   // ── Header row 1 (group headers) ──────────────────────────
   const groups = [
@@ -92,7 +73,7 @@ function renderTable(results, quyMap) {
     { text: 'HOÀN THÀNH',         span: 7, cls: 'h-actual' },
     { text: 'TỶ LỆ HOÀN THÀNH',  span: 7, cls: 'h-ratio'  },
     { text: 'TỔNG HỢP KPI',       span: 4, cls: 'h-kpi'   },
-    { text: cdLabel,               span: 3, cls: 'h-spcd'      },
+    { text: cdLabel,               span: 4, cls: 'h-spcd'      },
     { text: 'KH MỚI',             span: 1, cls: 'h-khmoi'     },
     { text: 'DS CÒN LẠI THÁNG',  span: 4, cls: 'h-con-thang' },
     ...(quyMap ? [
@@ -135,8 +116,9 @@ function renderTable(results, quyMap) {
     { text: 'Hs KH CT',        cls: 'h-kpi',    nf: 'hsct',    ph: '>=0.8', key: r => r.hsKhCT,       fmt: 'hs',  compact: true, tip: 'HSHT < 1 → Hs KH CT = HSHT\nHSHT ≥ 1 → lookup DS công ty: =0→1.0 | ≥200M→0.8 | ≥400M→0.7' },
     // SP CHỈ ĐỊNH (3)
     { text: 'SL SP CĐ',        cls: 'h-spcd',   nf: 'slspcd',  ph: '>=5',   key: r => r.soLuongSpCd || 0, fmt: 'num', compact: true, tip: `Tổng số hộp ${cdMaSPStr || 'SP chỉ định'} đã bán` },
+    { text: 'DS SP CĐ',        cls: 'h-spcd',   nf: 'dsspcd',  ph: '>=M',   key: r => r.dsSpCd || 0, fmt: 'vndC', compact: true, tip: `Tổng doanh số ${cdMaSPStr || 'SP chỉ định'}` },
     { text: 'KH phủ SP CĐ',    cls: 'h-spcd',   nf: 'khspcd',  ph: '>=5',   key: r => r.dpkhSpCd || 0, fmt: 'num', compact: true, tip: `Số KH mua ít nhất 1 trong các mã ${cdMaSPStr || 'SP chỉ định'}` },
-    { text: 'Đạt SP CĐ',       cls: 'h-spcd',      nf: 'datspcd', ph: '>=1',   key: r => r.datSpCd === true ? 1 : 0, fmt: '_spcd', compact: true, tip: `Đạt khi ≥${CONFIG.SP_CHI_DINH.soLuongTarget} hộp VÀ ≥${CONFIG.SP_CHI_DINH.dpkhSpCdTarget} KH phủ` },
+    { text: 'Đạt SP CĐ',       cls: 'h-spcd',      nf: 'datspcd', ph: '>=1',   key: r => r.datSpCd === true ? 1 : 0, fmt: '_spcd', compact: true, tip: `Đạt khi thỏa tất cả: ${spcdCondText()}` },
     // KH MỚI (1)
     { text: 'KH Mới', cls: 'h-khmoi', nf: 'khmoi', ph: '>=1', key: r => (typeof getKhMoiCount === 'function' ? getKhMoiCount(r.maTDV) : null), fmt: '_khmoi', compact: true, tip: 'Số KH mới tháng này (từ tab KH Mới)' },
     // DS CÒN LẠI THÁNG (4)
@@ -311,7 +293,7 @@ function renderTable(results, quyMap) {
     <span>QLBH: <b>${qlbhRows}</b> · TDV/CTV: <b>${totalRows - qlbhRows}</b></span>
     <span class="c-good">Đạt target DS: <b>${datTarget}</b></span>
     <span class="c-bad">Chưa đạt: <b>${totalRows - datTarget}</b></span>
-    ${datSpCd !== null ? `<span class="c-good">Đạt SP CĐ (<b>${cdMaSPStr}</b>): <b>${datSpCd}</b></span>` : ''}
+    ${datSpCd !== null ? `<span class="c-good">Đạt SP CĐ (<b>${spcdCount()} SP</b>): <b>${datSpCd}</b></span>` : ''}
   </div>`;
 
   return html;
@@ -407,7 +389,7 @@ function exportToExcel(results, dpkhDetail, dpmhDetail, quyMap) {
     'DS N15','ĐPKH Thực','ĐPMH Thực',
     '% DS N2','% DS N3','% DS Tổng','% DS Tổng+CT','% ĐPKH','% ĐPMH','% DS N15',
     'PTML','Hs ảnh hưởng N1','HSHT','Hs KH CT',
-    ...(cdMaSPStr ? [`SL ${cdMaSPStr}`, `KH phủ ${cdMaSPStr}`, `Đạt ${cdMaSPStr}`] : []),
+    ...(cdMaSPStr ? ['SL SP CĐ', 'DS SP CĐ', 'KH phủ SP CĐ', 'Đạt SP CĐ'] : []),
     'Còn 100% tháng', 'Còn 115% tháng', 'Còn 125% tháng', 'Còn 135% tháng',
   ];
   const rows1 = [hdrs, ...results.map(r => [
@@ -417,7 +399,7 @@ function exportToExcel(results, dpkhDetail, dpmhDetail, quyMap) {
     r.dsDay15, r.dpkh, r.dpmh,
     r.pctDatN2, r.tyLeN3, r.tyleTong, r.tyleTongCT, r.tyleDPKH, r.tyleDPMH, r.tyLeDay15,
     r.ptml, r.hsAnhHuongN1, r.hsht, r.hsKhCT,
-    ...(cdMaSPStr ? [r.soLuongSpCd || 0, r.dpkhSpCd || 0, r.datSpCd ? 'Đạt' : 'Chưa đạt'] : []),
+    ...(cdMaSPStr ? [r.soLuongSpCd || 0, Math.round(r.dsSpCd || 0), r.dpkhSpCd || 0, r.datSpCd ? 'Đạt' : 'Chưa đạt'] : []),
     Math.max(0, r.dsTongTarget * 1.00 - r.dsTongCT),
     Math.max(0, r.dsTongTarget * 1.15 - r.dsTongCT),
     Math.max(0, r.dsTongTarget * 1.25 - r.dsTongCT),
@@ -448,11 +430,8 @@ function exportToExcel(results, dpkhDetail, dpmhDetail, quyMap) {
   // ── Sheet 5: Quý ─────────────────────────────────────────
   if (quyMap) {
     const qc   = CONFIG.QUY_CONFIG;
-    const _qd2 = r => (quyMap[r.maTDV]) || { t1Target:0, t2Target:0, t1Thuc:0, t2Thuc:0 };
-    const _mn2 = t => parseInt((t||'').replace(/\D/g,'')) || 0;
-    const _cp2 = Math.max(0, [qc.thang1, qc.thang2, qc.thang3].findIndex(t => _mn2(t) === (new Date().getMonth()+1)));
-    const _cT2 = (pos, r) => { if (pos===_cp2) return r.dsTongTarget; if (pos>_cp2) return 0; const d=_qd2(r); return pos===0?d.t1Target:d.t2Target; };
-    const _cH2 = (pos, r) => { if (pos===_cp2) return r.dsTongCT;     if (pos>_cp2) return 0; const d=_qd2(r); return pos===0?d.t1Thuc:d.t2Thuc; };
+    const _cT2 = (pos, r) => quyCell(quyMap, r, pos, 't');
+    const _cH2 = (pos, r) => quyCell(quyMap, r, pos, 'h');
     const hdrsQ = ['Mã TDV','Tên TDV',
       qc.thang1+' Target', qc.thang2+' Target', qc.thang3+' Target', 'Tổng Target',
       qc.thang1+' Thực',   qc.thang2+' Thực',   qc.thang3+' Thực',  'Tổng Thực',

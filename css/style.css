@@ -1613,3 +1613,17 @@ th[title]:not([title=""]) { cursor: help; }
 .km-cur-ok   { color: #16A34A; font-weight: 600; }
 .km-tinh-ok  { color: #16A34A; font-size: 15px; }
 .col-name.kc-clickable:hover { text-decoration: underline; background: #EBF3FC; }
+
+/* SP chỉ định — danh sách chọn SP */
+.spcd-picker { margin: 4px 0 8px; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 6px; padding: 6px; }
+.spcd-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.spcd-top .formula-inp { flex: 1; min-width: 140px; }
+.spcd-count { font-size: 11px; color: var(--gray-600, #555); }
+.spcd-clear { font-size: 11px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 4px; background: #fff; cursor: pointer; }
+.spcd-list { max-height: 190px; overflow-y: auto; }
+.spcd-item { display: flex; align-items: baseline; gap: 6px; font-size: 12px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.spcd-item:hover { background: #f1f5f9; }
+.spcd-item.on { background: #e8f1fb; }
+.spcd-item b { min-width: 52px; }
+.spcd-item span { color: var(--gray-600, #555); }
+.spcd-empty { font-size: 11px; color: #999; padding: 6px; }

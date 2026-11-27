@@ -75,12 +75,13 @@ function _buildCard(r, quy) {
   const dateStr = now.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' });
 
   // Quarterly chart data — quy values are already in VNĐ
-  const t1 = quy ? (quy.t1Thuc || 0) : 0;
-  const t2 = quy ? (quy.t2Thuc || 0) : 0;
-  const t3 = r.dsTongCT;
+  const _qm = quy ? { [r.maTDV]: quy } : null;
+  const t1 = quyCell(_qm, r, 0, 'h');
+  const t2 = quyCell(_qm, r, 1, 'h');
+  const t3 = quyCell(_qm, r, 2, 'h');
   const tgt = r.dsTongTarget;
   const tQuy = t1 + t2 + t3;                              // Tổng DS Quý thực
-  const tQuyTarget = (quy?.t1Target||0) + (quy?.t2Target||0) + tgt;
+  const tQuyTarget = quyTotal(_qm, r, 't');
   const chartMax = Math.max(t1, t2, t3, tQuy) * 1.05 || 1;
 
   // DS còn lại để đạt mức tháng
@@ -185,7 +186,8 @@ function _buildCard(r, quy) {
   const spCd = CONFIG.SP_CHI_DINH;
   const spRows = spCd.maSP ? `
     <div class="kc-sp-row"><span class="kc-sp-label">SL SP CD</span><span class="kc-sp-val">${r.soLuongSpCd ?? '—'}</span></div>
-    <div class="kc-sp-row"><span class="kc-sp-label">KH phụ SP CD</span><span class="kc-sp-val">${r.dpkhSpCd ?? '—'}</span></div>
+    <div class="kc-sp-row"><span class="kc-sp-label">DS SP CD</span><span class="kc-sp-val">${_M(r.dsSpCd || 0)}</span></div>
+    <div class="kc-sp-row"><span class="kc-sp-label">KH phủ SP CD</span><span class="kc-sp-val">${r.dpkhSpCd ?? '—'}</span></div>
     <div class="kc-sp-row"><span class="kc-sp-label">Đạt SP CD</span><span class="kc-sp-val ${r.datSpCd ? 'kc-green' : 'kc-red'}">${r.datSpCd ? '✓ Đạt' : '✗ Chưa'}</span></div>` :
     `<div class="kc-sp-none">Tháng này không có SP chỉ định</div>`;
 
